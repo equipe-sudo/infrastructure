@@ -1,10 +1,10 @@
 name: 🔗 PM04 — Cloudflare Tunnel (diagnosticar / rotear)
 
 # Gerencia o túnel Cloudflare do domínio equipe-sudo.kolpzs.com.
-# - action=diagnose: lista túneis, suas configs e os DNS records da zona.
-# - action=route   : atualiza a config do túnel para rotear os hostnames
-#                    para o nginx local (https://localhost:443, noTLSVerify),
-#                    corrigindo o legado `http://frontend:80` do setup OCI.
+# - action=diagnose: mostra DNS da zona, config do túnel e permissões.
+# - action=route   : aponta os hostnames para o nginx local
+#                    (https://localhost:443, noTLSVerify) e muda o DNS do
+#                    hostname principal de Pages -> túnel.
 #
 # Usa CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (conta kolpzs).
 
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'diagnose (ler) ou route (aplicar rota para o nginx)'
+        description: 'diagnose (ler) ou route (aplicar rota + DNS)'
         required: true
         type: choice
         default: 'diagnose'
@@ -23,6 +23,10 @@ on:
         description: 'Zona Cloudflare'
         required: true
         default: 'kolpzs.com'
+      tunnel_id:
+        description: 'ID do túnel (do CNAME .cfargotunnel.com)'
+        required: true
+        default: '17488fd3-3569-440b-9d46-2f70b30d0607'
       hostname:
         description: 'Hostname a rotear'
         required: true
@@ -40,6 +44,7 @@ env:
   CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
   CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   ZONE_NAME: ${{ github.event.inputs.zone_name }}
+  TUNNEL_ID: ${{ github.event.inputs.tunnel_id }}
   HOSTNAME: ${{ github.event.inputs.hostname }}
   API_HOSTNAME: ${{ github.event.inputs.api_hostname }}
   ORIGIN_SERVICE: ${{ github.event.inputs.origin_service }}
@@ -49,7 +54,7 @@ jobs:
     name: Cloudflare Tunnel
     runs-on: ubuntu-latest
     steps:
-      - name: Listar túneis + configs + DNS (diagnose)
+      - name: Diagnose (DNS + config do túnel)
         run: |
           echo "=== Zona: ${ZONE_NAME} ==="
           curl -s -m 20 "https://api.cloudflare.com/client/v4/zones?name=${ZONE_NAME}" \
@@ -61,33 +66,18 @@ jobs:
           echo "=== DNS records relevantes ==="
           curl -s -m 20 "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/dns_records?per_page=200" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" > dns.json
-          jq -r '.result[]? | select(.name | test("equipe-sudo"; "i")) | "\(.type) \(.name) -> \(.content) (proxied: \(.proxied))"' dns.json 2>/dev/null || echo "(nenhum)"
+          jq -r '.result[]? | select(.name | test("equipe-sudo"; "i")) | "\(.id) | \(.type) \(.name) -> \(.content) (proxied: \(.proxied))"' dns.json 2>/dev/null
           echo ""
-          echo "=== Túneis ==="
-          curl -s -m 20 "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/cfd_tunnel?per_page=100" \
-            -H "Authorization: Bearer ${CF_API_TOKEN}" > tunnels.json
-          jq -r '.result[]? | "\(.id) | \(.name)"' tunnels.json 2>/dev/null || echo "(nenhum túnel visível)"
-          echo ""
-          echo "=== Configs dos túneis (procurando ${HOSTNAME}) ==="
-          for tid in $(jq -r '.result[]?.id' tunnels.json 2>/dev/null); do
-            curl -s -m 20 "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/cfd_tunnel/${tid}/configurations" \
-              -H "Authorization: Bearer ${CF_API_TOKEN}" > "cfg-${tid}.json"
-            if grep -q "${HOSTNAME}" "cfg-${tid}.json"; then
-              echo "--- tunnel ${tid} (contém ${HOSTNAME}) ---"
-              jq -c '.result.config' "cfg-${tid}.json"
-              echo "TUNNEL_ID=${tid}" >> "$GITHUB_ENV"
-            fi
-          done
+          echo "=== Config do túnel ${TUNNEL_ID} ==="
+          curl -s -m 20 \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/cfd_tunnel/${TUNNEL_ID}/configurations" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" > tunnel-cfg.json
+          jq '{success, errors, result: (.result.config)}' tunnel-cfg.json 2>/dev/null || cat tunnel-cfg.json
 
       - name: Aplicar rota (se action=route)
         if: github.event.inputs.action == 'route'
         run: |
-          if [ -z "${TUNNEL_ID:-}" ]; then
-            echo "::error::Túnel não encontrado (TUNNEL_ID vazio). Rode diagnose primeiro."
-            exit 1
-          fi
-          echo "Atualizando túnel ${TUNNEL_ID} ..."
-          # nova config: hostname principal + api legado -> nginx local (443, noTLSVerify)
+          echo "=== 1) Nova config do túnel (nginx local 443) ==="
           jq -n \
             --arg hostname "${HOSTNAME}" \
             --arg api_hostname "${API_HOSTNAME}" \
@@ -97,23 +87,43 @@ jobs:
               {hostname: $api_hostname, service: $origin, originRequest: {noTLSVerify: true}},
               {service: "http_status:404"}
             ], "warp-routing": {enabled: false}}}' > new-config.json
-          echo "== nova config =="
           cat new-config.json
           echo ""
+          echo "=== PUT config do túnel ==="
           curl -s -m 20 -X PUT \
             "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/cfd_tunnel/${TUNNEL_ID}/configurations" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" \
             -H "Content-Type: application/json" \
-            --data @new-config.json | jq '{success, errors, result: (.result.config.ingress)}'
+            --data @new-config.json | jq '{success, errors, ingress: (.result.config.ingress)}'
+
+      - name: Apontar DNS para o túnel (se action=route)
+        if: github.event.inputs.action == 'route'
+        run: |
+          echo "=== 2) DNS: ${HOSTNAME} -> túnel ==="
+          # pega o id do record CNAME do hostname principal
+          REC_ID=$(jq -r --arg n "${HOSTNAME}" '.result[]? | select(.name == $n) | .id' dns.json)
+          if [ -z "${REC_ID}" ] || [ "${REC_ID}" = "null" ]; then
+            echo "::warning::Record DNS de ${HOSTNAME} não encontrado (criar via PATCH/POST)."
+            echo "REC_ID (vazio)"; exit 0
+          fi
+          echo "REC_ID=${REC_ID}"
+          curl -s -m 20 -X PATCH \
+            "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/dns_records/${REC_ID}" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data "{\"content\": \"${TUNNEL_ID}.cfargotunnel.com\", \"proxied\": true}" \
+            | jq '{success, errors, result: (.result | {name, type, content, proxied})}'
 
       - name: Verificação pós-rota
         if: github.event.inputs.action == 'route'
         run: |
-          sleep 15
-          echo "Aguardando cloudflared aplicar a nova config..."
+          sleep 20
+          echo "Aguardando cloudflared + DNS propagar..."
           for path in "/" "/healthz"; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "https://${HOSTNAME}${path}")
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 30 "https://${HOSTNAME}${path}")
             echo "  https://${HOSTNAME}${path} -> ${code}"
           done
-          code_api=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "https://${HOSTNAME}/api/v1/health" || true)
-          echo "  https://${HOSTNAME}/api/v1/health -> ${code_api}"
+          for p in "/health" "/healthz" "/openapi.json"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 30 "https://${HOSTNAME}/api/v1${p}")
+            echo "  https://${HOSTNAME}/api/v1${p} -> ${code}"
+          done
