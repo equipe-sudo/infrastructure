@@ -45,12 +45,16 @@ jobs:
           jq -r '.result[]? | "\(.id) | \(.domain // .domain_any // "-") | \(.name // "-")"' apps.json 2>/dev/null \
             || echo "(nenhuma app ou sem permissão de leitura)"
           echo ""
-          echo "== App(s) que protegem '${HOSTNAME}' =="
-          jq -c --arg h "${HOSTNAME}" '.result[]? | select(tostring | contains($h)) | {id, name, domain, domain_any}' apps.json 2>/dev/null \
+          echo "== App(s) que protegem '${HOSTNAME}' (match exato no domain) =="
+          jq -c --arg h "${HOSTNAME}" '.result[]? | select(.domain == $h) | {id, name, domain}' apps.json 2>/dev/null \
             || echo "(nenhum match)"
-          # grava os IDs alvo para o passo de remoção
-          jq -r --arg h "${HOSTNAME}" '.result[]? | select(tostring | contains($h)) | .id' apps.json > target_ids.txt 2>/dev/null || true
-          echo "IDs alvo gravados:"; cat target_ids.txt 2>/dev/null || echo "(vazio)"
+          echo ""
+          echo "== Sub-caminhos/subdomínios relacionados (NÃO serão removidos) =="
+          jq -c --arg h "${HOSTNAME}" '.result[]? | select(.domain != $h and (tostring | contains($h))) | {id, name, domain}' apps.json 2>/dev/null \
+            || echo "(nenhum)"
+          # grava SOMENTE o ID com domain exato == hostname
+          jq -r --arg h "${HOSTNAME}" '.result[]? | select(.domain == $h) | .id' apps.json > target_ids.txt 2>/dev/null || true
+          echo "ID(s) alvo para remoção (domain exato):"; cat target_ids.txt 2>/dev/null || echo "(vazio)"
 
       - name: Remover Access (se action=remove)
         if: github.event.inputs.action == 'remove'
