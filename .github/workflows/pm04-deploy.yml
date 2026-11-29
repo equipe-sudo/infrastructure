@@ -250,6 +250,12 @@ jobs:
           echo "== Log do api-migrate =="
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
             "docker logs smart-construction-api-migrate-1 2>&1 | tail -40 || true"
+          echo "== .env da app =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
+            "cat /opt/smart-construction/.env 2>&1 || true"
+          echo "== env do api-migrate (SMART_API_DB_HOST) =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
+            "docker inspect smart-construction-api-migrate-1 --format '{{.Config.Env}}' 2>&1 || true"
           echo "== Status dos containers =="
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
             "docker ps -a || true"
