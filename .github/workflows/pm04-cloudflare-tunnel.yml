@@ -88,19 +88,15 @@ jobs:
           fi
           echo "Atualizando túnel ${TUNNEL_ID} ..."
           # nova config: hostname principal + api legado -> nginx local (443, noTLSVerify)
-          cat > new-config.json <<'JSON'
-{
-  "config": {
-    "ingress": [
-      {"hostname": "__HOSTNAME__", "service": "__ORIGIN_SERVICE__", "originRequest": {"noTLSVerify": true}},
-      {"hostname": "__API_HOSTNAME__", "service": "__ORIGIN_SERVICE__", "originRequest": {"noTLSVerify": true}},
-      {"service": "http_status:404"}
-    ],
-    "warp-routing": {"enabled": false}
-  }
-}
-JSON
-          sed -i "s|__HOSTNAME__|${HOSTNAME}|g; s|__API_HOSTNAME__|${API_HOSTNAME}|g; s|__ORIGIN_SERVICE__|${ORIGIN_SERVICE}|g" new-config.json
+          jq -n \
+            --arg hostname "${HOSTNAME}" \
+            --arg api_hostname "${API_HOSTNAME}" \
+            --arg origin "${ORIGIN_SERVICE}" \
+            '{config: {ingress: [
+              {hostname: $hostname, service: $origin, originRequest: {noTLSVerify: true}},
+              {hostname: $api_hostname, service: $origin, originRequest: {noTLSVerify: true}},
+              {service: "http_status:404"}
+            ], "warp-routing": {enabled: false}}}' > new-config.json
           echo "== nova config =="
           cat new-config.json
           echo ""
