@@ -233,7 +233,7 @@ jobs:
             --extra-vars "update_os=${{ github.event.inputs.update_os }}" \
             --extra-vars "extra_packages=${{ github.event.inputs.extra_packages }}" \
             --extra-vars "docker_tag=${{ github.event.inputs.docker_tag }}" \
-            --extra-vars "environment=${{ github.event.inputs.environment }}" \
+            --extra-vars "deploy_environment=${{ github.event.inputs.environment }}" \
             --extra-vars "db_private_ip=${{ env.DB_PRIVATE_IP }}" \
             --extra-vars "ghcr_username=${{ secrets.GHCR_USERNAME }}" \
             --extra-vars "ghcr_token=${{ secrets.GHCR_TOKEN }}"
