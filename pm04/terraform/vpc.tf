@@ -66,11 +66,17 @@ resource "aws_route_table_association" "private" {
 # Subnets
 # ============================================
 
+# --- Availability Zones disponíveis (escolhe uma que suporte t3.micro) ---
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
 # --- Subnet pública (aplicação) ---
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.app_subnet_cidr
   map_public_ip_on_launch = true
+  availability_zone       = data.aws_availability_zones.available.names[0]
 
   tags = merge(local.common_tags, { Name = "sn-sc-public-${var.environment}" })
 }
@@ -82,6 +88,7 @@ resource "aws_subnet" "private" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.db_subnet_cidr
   map_public_ip_on_launch = false
+  availability_zone       = data.aws_availability_zones.available.names[0]
 
   tags = merge(local.common_tags, { Name = "sn-sc-private-${var.environment}" })
 }
