@@ -202,6 +202,7 @@
     password: "{{ ghcr_token }}"
     reauthorize: true
   no_log: true
+  changed_when: false
   when: ghcr_token is defined and ghcr_token | length > 0
 
 # ---------------------------------------------------------------
