@@ -62,6 +62,16 @@
 
 # Garante o role smart_api mesmo que o volume já exista (o init-db.sh só roda
 # na primeira inicialização). Verboso: mostra CID, containers e roles.
+- name: Aguardar PostgreSQL pronto (pg_isready)
+  ansible.builtin.shell: |
+    CID=$(docker ps -qf "name=smart-construction-db" | head -1)
+    docker exec "$CID" pg_isready -U smart_migrator -d smart_construction
+  register: _pg_ready
+  until: _pg_ready.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
 - name: Garantir role smart_api (idempotente)
   ansible.builtin.shell: |
     PW=$(tr -d '\r\n' < "{{ backend_secrets_dir }}/api-password")
