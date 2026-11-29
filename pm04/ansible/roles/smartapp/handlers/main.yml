@@ -1,0 +1,19 @@
+---
+# Handlers da role smartapp.
+# O gateway (nginx) monta ./nginx/default.conf como read-only: mudar o
+# arquivo no disco NÃO reinicia o container. Este handler recria o gateway
+# para carregar a nova config. Disparado pelo notify da task de copy do
+# default.conf.
+
+- name: Recreate gateway (nginx)
+  community.docker.docker_compose_v2:
+    project_src: "{{ project_dir }}"
+    project_name: smart-construction
+    files:
+      - docker-compose.app.yml
+    state: present
+    services:
+      - gateway
+    recreate: always
+    remove_orphans: true
+  listen: "recreate gateway"
