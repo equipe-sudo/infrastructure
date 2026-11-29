@@ -18,7 +18,7 @@ docker_tag: latest
 
 # Ambiente da API (development | test | production).
 # `production` habilita cookie Secure e exige HTTPS (requisito PM-04).
-environment: production
+deploy_environment: production
 
 # IP privado da VM de banco (output do Terraform). A API e a migração
 # conectam neste IP pela rede privada da VPC (AWS) — NUNCA por IP público.
