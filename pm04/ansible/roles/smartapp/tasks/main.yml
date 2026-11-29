@@ -27,6 +27,7 @@
     - { path: "{{ project_dir }}", mode: '0755' }
     - { path: "{{ backend_secrets_dir }}", mode: '0700' }
     - { path: "{{ storage_secrets_dir }}", mode: '0700' }
+    - { path: "{{ secrets_dir }}/cloudflared", mode: '0700' }
     - { path: "{{ tls_dir }}", mode: '0700' }
     - { path: "{{ seed_dir }}", mode: '0755' }
     - { path: "{{ project_dir }}/nginx", mode: '0755' }
@@ -111,6 +112,7 @@
     owner: root
     group: root
     mode: '0644'
+  notify: "recreate gateway"
 
 - name: Copiar scripts do SeaweedFS editorial
   ansible.builtin.copy:
@@ -139,6 +141,16 @@
     owner: root
     group: root
     mode: '0644'
+
+- name: Gravar token do túnel Cloudflare (secret file, não no .env)
+  ansible.builtin.copy:
+    dest: "{{ secrets_dir }}/cloudflared/tunnel-token"
+    content: "{{ cf_tunnel_token }}"
+    owner: root
+    group: root
+    mode: '0444'
+  no_log: true
+  when: cf_tunnel_token is defined and cf_tunnel_token | length > 0
 
 # ---------------------------------------------------------------
 # .env (sem segredos) e certificado HTTPS

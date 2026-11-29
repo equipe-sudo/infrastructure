@@ -24,6 +24,10 @@ deploy_environment: production
 # conectam neste IP pela rede privada da VPC (AWS) — NUNCA por IP público.
 db_private_ip: "<DB_PRIVATE_IP>"
 
+# Domínio público da aplicação (Cloudflare Tunnel). Usado como
+# APP_PUBLIC_ORIGIN / SMART_API_ALLOWED_ORIGINS (CORS) da API.
+app_domain: "equipe-sudo.kolpzs.com"
+
 # CIDR da subnet privada do banco (usado pela role `nat` para o MASQUERADE
 # na app). Deve bater com o db_subnet_cidr do Terraform AWS (default 10.10.2.0/24).
 db_subnet_cidr: "10.10.2.0/24"

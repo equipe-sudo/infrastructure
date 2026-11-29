@@ -175,10 +175,11 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:latest
-    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    command: tunnel run --token-file /run/secrets/tunnel_token
     network_mode: host
     volumes:
       - ./cloudflared-hosts:/etc/hosts:ro
+      - ./.secrets/cloudflared/tunnel-token:/run/secrets/tunnel_token:ro
     restart: unless-stopped
     logging:
       driver: local
