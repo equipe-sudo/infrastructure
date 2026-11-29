@@ -1,0 +1,82 @@
+name: 🔓 PM04 — Cloudflare Access (listar / remover)
+
+# Gerencia o Cloudflare Access do domínio equipe-sudo.kolpzs.com.
+# - action=list  : somente leitura — lista as Access applications e policies.
+# - action=remove: remove o Access do hostname informado (deixa público).
+#
+# Usa os secrets CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (conta kolpzs).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'list (ler) ou remove (remover Access do hostname)'
+        required: true
+        type: choice
+        default: 'list'
+        options:
+          - list
+          - remove
+      hostname:
+        description: 'Hostname protegido pelo Access'
+        required: true
+        default: 'equipe-sudo.kolpzs.com'
+
+env:
+  CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  HOSTNAME: ${{ github.event.inputs.hostname }}
+
+jobs:
+  access:
+    name: Cloudflare Access
+    runs-on: ubuntu-latest
+    steps:
+      - name: Listar Access applications
+        run: |
+          echo "Account ID: ${CF_ACCOUNT_ID}"
+          echo "Hostname alvo: ${HOSTNAME}"
+          curl -s -m 20 "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/access/apps?per_page=100" \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" > apps.json
+          echo "== apps.json (success/errors) =="
+          jq '{success, errors}' apps.json 2>/dev/null || cat apps.json
+          echo ""
+          echo "== Todas as Access applications (id | domain | name) =="
+          jq -r '.result[]? | "\(.id) | \(.domain // .domain_any // "-") | \(.name // "-")"' apps.json 2>/dev/null \
+            || echo "(nenhuma app ou sem permissão de leitura)"
+          echo ""
+          echo "== App(s) que protegem '${HOSTNAME}' =="
+          jq -c --arg h "${HOSTNAME}" '.result[]? | select(tostring | contains($h)) | {id, name, domain, domain_any}' apps.json 2>/dev/null \
+            || echo "(nenhum match)"
+          # grava os IDs alvo para o passo de remoção
+          jq -r --arg h "${HOSTNAME}" '.result[]? | select(tostring | contains($h)) | .id' apps.json > target_ids.txt 2>/dev/null || true
+          echo "IDs alvo gravados:"; cat target_ids.txt 2>/dev/null || echo "(vazio)"
+
+      - name: Remover Access (se action=remove)
+        if: github.event.inputs.action == 'remove'
+        run: |
+          if [ ! -s target_ids.txt ]; then
+            echo "::warning::Nenhuma Access application encontrada para '${HOSTNAME}'. Nada a remover."
+            exit 0
+          fi
+          while read -r id; do
+            [ -z "$id" ] && continue
+            echo "Removendo Access application ${id} ..."
+            curl -s -m 20 -X DELETE \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/access/apps/${id}" \
+              -H "Authorization: Bearer ${CF_API_TOKEN}" | jq '{success, errors}'
+          done < target_ids.txt
+
+      - name: Verificação pós-remoção
+        if: github.event.inputs.action == 'remove'
+        run: |
+          sleep 5
+          echo "GET https://${HOSTNAME} (sem autenticação):"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -m 20 "https://${HOSTNAME}/healthz")
+          echo "  HTTP status: ${code}"
+          if [ "${code}" = "200" ]; then
+            echo "✓ Domínio público — Access removido."
+          else
+            echo "  (status ${code} — verificar se ainda há redirect para cloudflareaccess)"
+            curl -sI -m 20 "https://${HOSTNAME}/healthz" | grep -iE '^(location|server|cf-ray)' || true
+          fi
