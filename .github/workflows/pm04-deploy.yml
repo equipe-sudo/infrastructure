@@ -259,6 +259,16 @@ jobs:
           echo "== Status dos containers =="
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
             "docker ps -a || true"
+          echo "== roles no postgres (via bastion -> db VM) =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no \
+            -o ProxyCommand="ssh -W %h:%p -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa ec2-user@$APP_IP" \
+            "ec2-user@${{ env.DB_PRIVATE_IP }}" \
+            "docker exec smart-construction-db-db-1 psql -U smart_migrator -d smart_construction -tAc \"SELECT rolname FROM pg_roles WHERE rolname='smart_api';\" 2>&1 || true"
+          echo "== postgres logs (db) =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no \
+            -o ProxyCommand="ssh -W %h:%p -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa ec2-user@$APP_IP" \
+            "ec2-user@${{ env.DB_PRIVATE_IP }}" \
+            "docker logs smart-construction-db-db-1 2>&1 | tail -30 || true"
 
       # ----------------------------------------------------------
       # 11. Smoke test (health check)
