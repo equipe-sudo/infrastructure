@@ -68,7 +68,7 @@
     CID=$(docker ps -qf "name=smart-construction-db" | head -1)
     echo "CID=${CID:-VAZIO}"
     echo "== containers =="
-    docker ps --format '{{.Names}}' 2>&1 || true
+    docker ps 2>&1 || true
     echo "== criando role =="
     docker exec -i "$CID" psql -U smart_migrator -d smart_construction <<SQL 2>&1 || true
     CREATE ROLE smart_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$PW';
