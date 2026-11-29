@@ -264,6 +264,12 @@ jobs:
           echo "== Log do api (FastAPI) =="
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
             "docker logs smart-construction-api-1 2>&1 | tail -40 || true"
+          echo "== Log do gateway (nginx) =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
+            "docker logs smart-construction-gateway-1 2>&1 | tail -40 || true"
+          echo "== cert TLS (ls) =="
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
+            "ls -la /opt/smart-construction/tls/ 2>&1 || true"
           echo "== .env da app =="
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no "ec2-user@$APP_IP" \
             "cat /opt/smart-construction/.env 2>&1 || true"
