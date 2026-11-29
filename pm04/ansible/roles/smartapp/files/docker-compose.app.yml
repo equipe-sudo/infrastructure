@@ -173,6 +173,14 @@ services:
         condition: service_healthy
     restart: 'no'
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    network_mode: host
+    restart: unless-stopped
+    logging:
+      driver: local
+
 volumes:
   storage-data:
   private-storage-data:
