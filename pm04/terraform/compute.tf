@@ -30,10 +30,13 @@ data "aws_ami" "al2023" {
 # Key Pair — SSH (chave pública de var.ssh_public_key_path)
 # ============================================
 resource "aws_key_pair" "main" {
-  key_name   = "key-sc-${var.environment}"
+  # Nome ESTÁVEL (não depende do environment): trocar o key pair força a
+  # substituição das instâncias EC2 (perda do volume/dados). O par de chaves é
+  # uma credencial de gestão, não um recurso de ambiente.
+  key_name   = "key-sc"
   public_key = file(pathexpand(var.ssh_public_key_path))
 
-  tags = merge(local.common_tags, { Name = "key-sc-${var.environment}" })
+  tags = merge(local.common_tags, { Name = "key-sc" })
 }
 
 # ============================================
