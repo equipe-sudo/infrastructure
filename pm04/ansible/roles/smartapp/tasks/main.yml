@@ -132,6 +132,14 @@
     group: root
     mode: '0644'
 
+- name: Copiar /etc/hosts do cloudflared (alias frontend -> localhost)
+  ansible.builtin.copy:
+    src: cloudflared-hosts
+    dest: "{{ project_dir }}/cloudflared-hosts"
+    owner: root
+    group: root
+    mode: '0644'
+
 # ---------------------------------------------------------------
 # .env (sem segredos) e certificado HTTPS
 # ---------------------------------------------------------------
