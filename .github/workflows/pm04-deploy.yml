@@ -247,7 +247,8 @@ jobs:
             --extra-vars "deploy_environment=${{ env.DEPLOY_ENV }}" \
             --extra-vars "db_private_ip=${{ env.DB_PRIVATE_IP }}" \
             --extra-vars "ghcr_username=${{ secrets.GHCR_USERNAME }}" \
-            --extra-vars "ghcr_token=${{ secrets.GHCR_TOKEN }}"
+            --extra-vars "ghcr_token=${{ secrets.GHCR_TOKEN }}" \
+            --extra-vars "cf_tunnel_token=${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}"
           echo "✓ Configuração concluída"
 
       # ----------------------------------------------------------
