@@ -177,6 +177,8 @@ services:
     image: cloudflare/cloudflared:latest
     command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
     network_mode: host
+    extra_hosts:
+      - 'frontend:127.0.0.1'
     restart: unless-stopped
     logging:
       driver: local
