@@ -40,7 +40,7 @@ Este arquivo tem **três partes**:
 | 12 | Segurança (HTTPS, segredos, cookies) | Fernanda | 1:20 |
 | 13 | **Demo — Cenário 1: criação** | João | 1:30 |
 | 14 | **Demo — Cenário 2: atualização** | Fernanda | 1:30 |
-| 15 | **Demo — Cenário 3: idempotência** | João | 1:30 |
+| 15 | **Demo — Cenário 3: reexecução (idempotência)** | João | 1:30 |
 | 16 | Validação dos critérios de aceite | Fernanda | 1:10 |
 | 17 | Custos (FinOps) | João | 1:00 |
 | 18 | Encerramento | Fernanda | 0:40 |
@@ -228,37 +228,39 @@ Este arquivo tem **três partes**:
 
 ## Slide 13 — Demo · Cenário 1: criação · **João** · 1:30
 
-**[Tela: aba Actions do GitHub → rodar o workflow `pm04-deploy` → mostrar o log do `terraform apply`]**
+**[Tela: aba Actions do GitHub → rodar o workflow `0. PM04 Deploy` → mostrar o log do `terraform apply` provisionando e depois o Ansible instalando Docker/subindo contêineres]**
 
 > "Vamos ao primeiro cenário: **a criação do zero**.
 >
-> Eu disparo a pipeline `pm04-deploy`. Ela faz o `terraform apply` — e a gente vê na tela a criação da VPC, das subnets, dos security groups, das duas EC2 e da chave. Depois o Ansible configura as máquinas, e o smoke test confirma que o `/healthz` respondeu **200**.
+> Eu disparo a pipeline `PM04 Deploy`. O **Terraform** provisiona a infraestrutura — VPC, subnets, security groups, as duas EC2 e a chave. Em seguida, o **Ansible** instala as dependências do sistema e o **Docker**, e sobe os contêineres: o Nginx, o Next.js, a FastAPI, os dois storages e o PostgreSQL. No final, o smoke test confirma que o `/healthz` respondeu **200**.
 >
-> Isso prova que, a partir de **nada**, a pipeline entrega a aplicação funcionando. Esse cenário já está provisionado — vocês estão vendo a infraestrutura viva. A Fernanda mostra o segundo cenário."
+> Ou seja: a partir de **nada**, uma única execução entrega a aplicação funcionando. A Fernanda mostra o segundo cenário."
 
 ---
 
 ## Slide 14 — Demo · Cenário 2: atualização · **Fernanda** · 1:30
 
-**[Tela: rodar o workflow com parâmetro alterado (ex.: `environment` dev → prod) e mostrar o `terraform plan` + recap do Ansible]**
+**[Tela: rodar o workflow com dois parâmetros alterados (`instance_type` t3.micro → t2.micro e `extra_packages` + `htop`) → mostrar o `terraform plan` com "1 to change" e o Ansible instalando o pacote]**
 
-> "No segundo cenário, a gente faz uma **atualização**: mudamos um parâmetro da pipeline — por exemplo, o `environment` de `dev` para `prod` — e reexecutamos.
+> "No segundo cenário, a gente faz uma **atualização** com parâmetros alterados — e mostramos **duas mudanças ao mesmo tempo**.
 >
-> O Terraform mostra o **diff** da mudança e aplica; o Ansible atualiza a configuração da aplicação, e ela passa a rodar em modo produção, com cookies seguros. Tudo **sem tocar em nenhum servidor manualmente** — só mudando um parâmetro no GitHub.
+> Primeiro, uma **mudança de infraestrutura via Terraform**: trocamos o `instance_type` de `t3.micro` para `t2.micro`. O Terraform mostra o **diff** no `plan` — uma instância a alterar — e aplica, sem recriar nada.
 >
-> Esse cenário foi muito valioso: foi aqui que a gente descobriu e corrigiu um bug em que a troca de chave SSH recriava as máquinas. Agora o par de chaves é estável e a atualização é limpa."
+> Segundo, uma **mudança de manutenção via Ansible**: alteramos o `extra_packages` para instalar um pacote novo, o `htop`. O Ansible executa e instala o pacote na máquina.
+>
+> Tudo isso **sem acessar nenhum servidor manualmente** — só alteramos os parâmetros no GitHub e reexecutamos a pipeline."
 
 ---
 
-## Slide 15 — Demo · Cenário 3: idempotência · **João** · 1:30
+## Slide 15 — Demo · Cenário 3: reexecução (idempotência) · **João** · 1:30
 
-**[Tela: reexecutar o workflow com os mesmos parâmetros → mostrar "No changes" + recap `changed=0`]**
+**[Tela: reexecutar o workflow com os MESMOS parâmetros do cenário 2 → mostrar "No changes" + recap `changed=0`]**
 
-> "O terceiro e último cenário é a **idempotência**: rodar de novo com os **mesmos** parâmetros.
+> "O terceiro e último cenário é a **reexecução**, com os **mesmos parâmetros** do cenário anterior.
 >
-> A gente reexecuta a pipeline e o Terraform responde exatamente: **'No changes. Your infrastructure matches the configuration.'** — ou seja, ele reconhece que nada precisa mudar e não toca em nada. O Ansible, idem: zero mudanças, os containers continuam no ar sem reiniciar.
+> A gente roda a pipeline de novo, e o Terraform responde exatamente: **'No changes. Your infrastructure matches the configuration.'** — ou seja, ele reconhece que nada precisa mudar e **não faz alterações desnecessárias**. O Ansible, idem: se mostra **idempotente**, com zero mudanças, e os contêineres continuam no ar sem reiniciar.
 >
-> Isso é o que torna a automação **segura de repetir**: rodar a pipeline várias vezes não quebra nada e não custa nada."
+> É isso que torna a automação **segura de repetir**: rodar a pipeline várias vezes não quebra nada e não custa nada."
 
 ---
 
@@ -408,9 +410,9 @@ Este arquivo tem **três partes**:
 
 - **Título:** "Demonstração — Cenário X".
 - **Conteúdo:** em cada um, um screenshot do **log do GitHub Actions** com o trecho-chave destacado:
-  - Criação → `terraform apply` criando recursos.
-  - Atualização → `terraform plan` com o diff.
-  - Idempotência → **"No changes. Your infrastructure matches the configuration."**
+  - **Criação** → `terraform apply` provisionando (VPC, subnets, SGs, 2× EC2) + o Ansible instalando Docker e subindo os contêineres.
+  - **Atualização** → dois parâmetros alterados: `instance_type` (Terraform, "1 to change") e `extra_packages` (Ansible instala o `htop`).
+  - **Reexecução** → **"No changes. Your infrastructure matches the configuration."** + recap `changed=0`.
 - **Visual:** captura de tela do log, com uma caixa/zoom no trecho importante.
 
 ## Slide 16 — Critérios de aceite
