@@ -1,4 +1,4 @@
-name: PM04 Deploy (Smart Construction)
+name: 0. PM04 Deploy (Smart Construction)
 
 # ============================================================
 # Pipeline CI/CD do projeto PM-04 — "Smart Construction".
@@ -46,7 +46,7 @@ on:
         description: "Tag da imagem Docker a implantar"
         required: true
         type: string
-        default: "latest"
+        default: "v1"
       update_os:
         description: "Atualizar o SO (dnf update) antes de instalar pacotes"
         required: true
