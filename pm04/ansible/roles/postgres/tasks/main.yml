@@ -23,15 +23,24 @@
 
 - name: Gerar segredos do banco (migrador e runtime) se ausentes
   ansible.builtin.copy:
-    dest: "{{ backend_secrets_dir }}/{{ item }}"
+    dest: "{{ backend_secrets_dir }}/{{ item.name }}"
     content: "{{ lookup('password', '/dev/null', length=64, chars=['ascii_letters', 'digits']) }}\n"
     owner: root
     group: root
-    mode: '0600'
+    mode: "{{ item.mode }}"
     force: false
   loop:
-    - migration-password
-    - api-password
+    # migration-password: lido pelo entrypoint do postgres como root.
+    - { name: migration-password, mode: '0600' }
+    # api-password: lido pelo init-db.sh dentro do container como usuário
+    # `postgres` (UID 999) — precisa ser legível, senão dá "Permission denied".
+    - { name: api-password, mode: '0444' }
+
+- name: Garantir permissão do api-password (legível pelo container postgres)
+  ansible.builtin.file:
+    path: "{{ backend_secrets_dir }}/api-password"
+    mode: '0444'
+    state: file
 
 - name: Copiar docker-compose do banco
   ansible.builtin.copy:

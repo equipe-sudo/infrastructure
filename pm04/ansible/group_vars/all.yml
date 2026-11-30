@@ -13,8 +13,9 @@ update_os: false
 extra_packages: ""
 
 # Tag das imagens ghcr.io/equipe-sudo/smart-construction-{web,api}.
-# O CI publica com a tag do build; aqui o default é `latest`.
-docker_tag: latest
+# O CI publica com a tag do build (atualmente `v1`); o default segue a tag
+# publicada para o deploy funcionar sem precisar especificar.
+docker_tag: v1
 
 # Ambiente da API (development | test | production).
 # `production` habilita cookie Secure e exige HTTPS (requisito PM-04).
