@@ -143,4 +143,7 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # Também imprime no log (stdout) para facilitar a leitura via CLI.
+          cat "$GITHUB_STEP_SUMMARY"
+
           echo "✅ Relatório gerado no Job Summary."
